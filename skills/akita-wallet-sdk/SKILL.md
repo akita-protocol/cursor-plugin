@@ -185,6 +185,39 @@ await wallet.usePlugin({
 })
 ```
 
+## Pay limits (receiver and asset policies)
+
+A Pay grant can be limited to a set of receivers and assets. The policy lives in Meta (written through the MetaPlugin in the admin window). A grant anyone may call (`global: true`) needs a policy unless it uses execution keys. It takes one of two forms, and `encodePayPolicy` picks:
+
+- **A list**, held in the policy itself, while it fits (`PAY_LIST_POLICY_MAX_BYTES`, 1016 bytes: about 30 receivers). Plain `pay` is checked against it. Nothing to publish, no proofs.
+- **Merkle roots** of a receivers tree and an assets tree, for longer lists (any size). The full lists are published to IPFS and the policy ends with their URI; each payment carries a proof (`payWithProofs`).
+
+```typescript
+import { encodePayPolicy, payPolicyNeedsTrees, payLimitsDocument } from 'akita-sdk/wallet'
+
+const limits = { recipients: [alice, bob /* ... */], assets: [0n, usdc] }
+// Only long lists need publishing: pin payLimitsDocument(limits) as pay-limits.json first
+const uri = payPolicyNeedsTrees(limits) ? `ipfs://${cid}/pay-limits.json` : undefined
+const body = encodePayPolicy(limits, 'merkle', uri)
+// As the wallet's admin, through the MetaPlugin's admin grant (expectedRevision from payPlugin.readPolicy)
+await wallet.usePlugin({ calls: [metaPlugin.configurePolicy({ plugin: payPlugin.appId, caller, escrow, expectedRevision, body })] })
+```
+
+Paying through a limited grant: resolve the trees first and pass them as `limits` when there are any (the call becomes `payWithProofs`):
+
+```typescript
+const limits = await payPlugin.resolveLimits({ wallet: wallet.appId, caller: agentAddress, escrow: 'budget' })
+await wallet.usePlugin({
+  escrow: 'budget',
+  calls: [payPlugin.pay({ payments: [{ receiver, asset: 0n, amount: 1_000_000n }], ...(limits ? { limits } : {}) })],
+})
+```
+
+- `resolveLimits` returns `undefined` when the grant has no policy or a list policy, so the same code works for every grant. For merkle roots it fetches the list (ipfs:// through the Akita and Pinata gateways) and checks it rebuilds the roots; cache the result per policy revision (`readPolicy`).
+- A receiver or asset outside a merkle policy throws before anything is sent; outside a list policy, Pay refuses the payment. A policy written before the grant was last reinstalled is stale and refuses payments until it is rewritten.
+- Installing Pay with `methods`: `payPlugin.pay()` (no arguments) returns both the `pay` and `payWithProofs` selectors, so allow both.
+- Pay deployments created before merkle policies (no `policy_format` global, `readPayPolicyFormat` says `list`) read only lists, of at most 8 receivers and 8 assets: pass `'list'` as the format.
+
 ## Escrows
 
 Escrows are named spending pools inside the wallet. Most useful with allowances.
