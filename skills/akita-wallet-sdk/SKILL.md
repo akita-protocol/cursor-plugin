@@ -1,6 +1,6 @@
 ---
 name: akita-wallet-sdk
-description: Use the Akita `WalletSDK` from `akita-sdk/wallet` to create ARC-58 abstracted account wallets, install and invoke plugins, manage escrows, configure allowances (flat / window / drip), estimate costs, and pre-authorize transaction batches via execution keys. Use when writing TypeScript against the Akita wallet SDK, integrating a React or Node client, building a new dApp, or scripting plugin interactions. Strong triggers include "newWallet", "WalletFactorySDK", "addPlugin", "usePlugin", "addAllowances", "reclaimFunds", "build.usePlugin", "prepare.usePlugin", "fundsRequest", "executionKey", "isFlatAllowance".
+description: Use the Akita `WalletSDK` from `@akita-protocol/sdk/wallet` to create ARC-58 abstracted account wallets, install and invoke plugins, manage escrows, configure allowances (flat / window / drip), estimate costs, and pre-authorize transaction batches via execution keys. Use when writing TypeScript against the Akita wallet SDK, integrating a React or Node client, building a new dApp, or scripting plugin interactions. Strong triggers include "newWallet", "WalletFactorySDK", "addPlugin", "usePlugin", "addAllowances", "reclaimFunds", "build.usePlugin", "fundsRequest", "executionKey", "isFlatAllowance".
 ---
 
 # Akita Wallet SDK
@@ -15,11 +15,12 @@ import {
   WalletSDK,
   WalletFactorySDK,
   newWallet,
+  CallerType,
   // Allowance type guards
   isFlatAllowance,
   isWindowAllowance,
   isDripAllowance,
-} from 'akita-sdk/wallet'
+} from '@akita-protocol/sdk/wallet'
 
 // Plugin SDKs live in the same sub-path
 import {
@@ -40,10 +41,10 @@ import {
   GatePluginSDK,
   NFDPluginSDK,
   UpdateAkitaDAOPluginSDK,
-} from 'akita-sdk/wallet'
+} from '@akita-protocol/sdk/wallet'
 
 // Every non-wallet SDK follows the same construction pattern; network helpers:
-import { getNetworkAppIds, setCurrentNetwork } from 'akita-sdk'
+import { getNetworkAppIds, setCurrentNetwork } from '@akita-protocol/sdk'
 ```
 
 ## Create a wallet
@@ -52,7 +53,7 @@ Prefer `newWallet` — it creates the app and calls `register({ escrow: '' })` i
 
 ```typescript
 import { AlgorandClient } from '@algorandfoundation/algokit-utils'
-import { newWallet } from 'akita-sdk/wallet'
+import { newWallet } from '@akita-protocol/sdk/wallet'
 
 const algorand = AlgorandClient.fromEnvironment()
 
@@ -111,7 +112,7 @@ await wallet.client.appClient.fundAppAccount({
 
 ```typescript
 // Global: anyone can call through the wallet
-await wallet.addPlugin({ client: payPlugin, global: true })
+await wallet.addPlugin({ client: payPlugin, callerType: CallerType.Global })
 
 // Caller-specific, with a cooldown per method
 await wallet.addPlugin({
@@ -124,7 +125,7 @@ await wallet.addPlugin({
 // Named plugin for easier reference
 await wallet.addPlugin({
   client: stakingPlugin,
-  global: true,
+  callerType: CallerType.Global,
   name: 'staking',
 })
 
@@ -141,8 +142,8 @@ Full option set:
 | Option | Type | Meaning |
 |---|---|---|
 | `client` | SDK instance | Plugin SDK to install |
-| `global` | `boolean` | If true, anyone can invoke |
-| `caller` | `string` | Restrict to one address (ignored if `global`) |
+| `callerType` | `CallerType` | `Global`: anyone can invoke. `Admin`: the wallet's admin. `Other` (the default): the `caller` you pass |
+| `caller` | `string` | The one address that may invoke (not with `Global` or `Admin`: the types refuse both together) |
 | `name` | `string` | Named plugin alias |
 | `methods` | `{ name, cooldown }[]` | Method-level cooldowns |
 | `escrow` | `string` | Bind plugin to a named escrow |
@@ -160,7 +161,7 @@ Every plugin call goes through `wallet.usePlugin({...})` with one or more `calls
 
 ```typescript
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   consolidateFees: true,
   calls: [
     payPlugin.pay({
@@ -174,7 +175,7 @@ Batching multiple calls in one group:
 
 ```typescript
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   consolidateFees: true,
   calls: [
     optInPlugin.optIn({ assets: [assetId] }),
@@ -187,13 +188,13 @@ await wallet.usePlugin({
 
 ## Pay limits (receiver and asset policies)
 
-A Pay grant can be limited to a set of receivers and assets. The policy lives in Meta (written through the MetaPlugin in the admin window). A grant anyone may call (`global: true`) needs a policy unless it uses execution keys. It takes one of two forms, and `encodePayPolicy` picks:
+A Pay grant can be limited to a set of receivers and assets. The policy lives in Meta (written through the MetaPlugin in the admin window). A grant anyone may call (`callerType: CallerType.Global`) needs a policy unless it uses execution keys. It takes one of two forms, and `encodePayPolicy` picks:
 
 - **A list**, held in the policy itself, while it fits (`PAY_LIST_POLICY_MAX_BYTES`, 1016 bytes: about 30 receivers). Plain `pay` is checked against it. Nothing to publish, no proofs.
 - **Merkle roots** of a receivers tree and an assets tree, for longer lists (any size). The full lists are published to IPFS and the policy ends with their URI; each payment carries a proof (`payWithProofs`).
 
 ```typescript
-import { encodePayPolicy, payPolicyNeedsTrees, payLimitsDocument } from 'akita-sdk/wallet'
+import { encodePayPolicy, payPolicyNeedsTrees, payLimitsDocument } from '@akita-protocol/sdk/wallet'
 
 const limits = { recipients: [alice, bob /* ... */], assets: [0n, usdc] }
 // Only long lists need publishing: pin payLimitsDocument(limits) as pay-limits.json first
@@ -224,21 +225,21 @@ Escrows are named spending pools inside the wallet. Most useful with allowances.
 
 ```typescript
 // Create by adding a plugin with an escrow name
-await wallet.addPlugin({ client: payPlugin, global: true, escrow: 'budget' })
+await wallet.addPlugin({ client: payPlugin, callerType: CallerType.Global, escrow: 'budget' })
 
 // Or create explicitly
-await wallet.newEscrow({ name: 'savings' })
+await wallet.newEscrow({ escrow: 'savings' })
 
 // Query
 const all = await wallet.getEscrows()
 const one = await wallet.getEscrow('budget')
 
 // Lock/unlock, opt-in, reclaim
-await wallet.toggleEscrowLock({ name: 'savings' })
-await wallet.optinEscrow({ name: 'savings', assets: [assetId] })
+await wallet.toggleEscrowLock({ escrow: 'savings' })
+await wallet.optInEscrow({ escrow: 'savings', assets: [assetId] })
 await wallet.reclaimFunds({
-  name: 'savings',
-  funds: [[0n, 1_000_000n, false]],  // [asset, amount, closeOut]
+  escrow: 'savings',
+  reclaims: [[0n, 1_000_000n, false]],  // [asset, amount, closeOut]
 })
 ```
 
@@ -250,7 +251,7 @@ Three allowance shapes live under a `{ escrow, asset }` key. The type discrimina
 // Flat: one-time budget
 await wallet.addPlugin({
   client: payPlugin,
-  global: true,
+  callerType: CallerType.Global,
   escrow: 'budget',
   allowances: [{ type: 'flat', asset: 0n, amount: 10_000_000n }],
 })
@@ -258,7 +259,7 @@ await wallet.addPlugin({
 // Window: amount per interval
 await wallet.addPlugin({
   client: payPlugin,
-  global: true,
+  callerType: CallerType.Global,
   escrow: 'monthly',
   allowances: [{
     type: 'window',
@@ -272,7 +273,7 @@ await wallet.addPlugin({
 // Drip: rate-based accrual capped at max
 await wallet.addPlugin({
   client: payPlugin,
-  global: true,
+  callerType: CallerType.Global,
   escrow: 'salary',
   allowances: [{
     type: 'drip',
@@ -290,7 +291,7 @@ Spend against an allowance with `fundsRequest`:
 ```typescript
 await wallet.usePlugin({
   escrow: 'budget',
-  global: true,
+  callerType: CallerType.Global,
   calls: [payPlugin.pay({ payments: [{ receiver, amount: 5_000_000n, asset: 0n }] })],
   fundsRequest: [{ amount: 5_000_000n, asset: 0n }],
 })
@@ -310,13 +311,13 @@ if (isFlatAllowance(info)) {
 }
 ```
 
-## Cost estimation with `prepare.usePlugin`
+## Cost estimation with `build.usePlugin`
 
-Preview the expected cost before sending. The returned object has a `send()` you can still call.
+Preview the expected cost before sending. `build.usePlugin` simulates once and returns `expectedCost` with a `send()` you can still call. There is no `wallet.prepare`.
 
 ```typescript
-const prepared = await wallet.prepare.usePlugin({
-  global: true,
+const prepared = await wallet.build.usePlugin({
+  callerType: CallerType.Global,
   calls: [payPlugin.pay({ payments: [{ receiver, amount: 1_000_000n, asset: 0n }] })],
 })
 
@@ -357,7 +358,7 @@ const execution = await wallet.build.usePlugin({
   signer: executorSigner,
   lease: 'my_lease',
   windowSize: 2000n,                 // validity window (rounds)
-  global: true,
+  callerType: CallerType.Global,
   calls: [payPlugin.pay({ payments: [{ receiver, amount: 1_000_000n, asset: 0n }] })],
 })
 
@@ -369,13 +370,14 @@ await wallet.addExecutionKey({
   lastValid: execution.lastValid,
 })
 
-// Later, a third party submits one of the groups
-await execution.atcs[0].submit(algorand.client.algod)
+// Later, a third party signs and submits one of the windows
+// import { sendPrepared } from '@akita-protocol/sdk'
+await sendPrepared(execution.windows[0], algorand.client.algod)
 ```
 
 This pattern is exactly what `scripts/script-base.ts` uses for DAO-approved contract upgrades (`runUpdate`).
 
-## Profile, admin, balance
+## Profile and admin
 
 ```typescript
 await wallet.setNickname({ nickname: 'alice' })
@@ -386,12 +388,11 @@ await wallet.setBio({ bio: 'Hello world' })
 await wallet.changeAdmin({ newAdmin: newAdminAddress })
 await wallet.verifyAuthAddress()
 
-const balances = await wallet.balance([0n, usdcAssetId])
 ```
 
 ## SDK construction pattern (shared by every Akita SDK)
 
-Every SDK in `akita-sdk/*` follows the same shape. The `appId` resolves in the order: explicit param > env var > network config.
+Every SDK in `@akita-protocol/sdk/*` follows the same shape. The `appId` resolves in the order: explicit param > env var > network config.
 
 ```typescript
 const sdk = new SomeSDK({
@@ -408,7 +409,7 @@ const sdk = new SomeSDK({
 Network resolution:
 
 ```typescript
-import { setCurrentNetwork, getCurrentNetwork, getNetworkAppIds } from 'akita-sdk'
+import { setCurrentNetwork, getCurrentNetwork, getNetworkAppIds } from '@akita-protocol/sdk'
 
 setCurrentNetwork('mainnet')
 const appIds = getNetworkAppIds()  // { dao, wallet, walletFactory, ... }
@@ -430,7 +431,7 @@ Create a wallet, install Pay, estimate cost, send, verify the spend.
 
 ```typescript
 import { AlgorandClient, microAlgo } from '@algorandfoundation/algokit-utils'
-import { newWallet, PayPluginSDK } from 'akita-sdk/wallet'
+import { newWallet, PayPluginSDK } from '@akita-protocol/sdk/wallet'
 
 const algorand = AlgorandClient.fromEnvironment()
 
@@ -450,11 +451,11 @@ const payPlugin = new PayPluginSDK({
 // Fund and install
 const mbr = await wallet.getMbr({ escrow: '', methodCount: 0n, plugin: '', groups: 0n })
 await wallet.client.appClient.fundAppAccount({ amount: microAlgo(mbr.plugins) })
-await wallet.addPlugin({ client: payPlugin, global: true })
+await wallet.addPlugin({ client: payPlugin, callerType: CallerType.Global })
 
 // Preview
-const prepared = await wallet.prepare.usePlugin({
-  global: true,
+const prepared = await wallet.build.usePlugin({
+  callerType: CallerType.Global,
   calls: [payPlugin.pay({ payments: [{ receiver, asset: 0n, amount: 1_000_000n }] })],
 })
 console.log('Expected ALGO cost:', prepared.expectedCost.totalAlgo)
@@ -466,7 +467,7 @@ await prepared.send()
 ## Common mistakes to avoid
 
 - **Forgetting to fund MBR** before `addPlugin` / `newEscrow` — the call will fail with a min-balance error.
-- **Mixing `global: true` with `caller`** — `caller` is ignored when `global` is true; pick one model per plugin install.
+- **Passing `caller` with `callerType: CallerType.Global`** — the types refuse both together; pick one model per plugin install.
 - **Spending through an allowance without `fundsRequest`** — allowances only gate `fundsRequest` amounts; plain plugin calls bypass them and will hit the global spend check instead.
 - **Reusing the same `lease` for `build.usePlugin`** — every execution key is keyed by `lease`; collisions overwrite. Append a timestamp (`Date.now() % 1_000_000`) as the pattern in `script-base.ts` does.
 - **Assuming `getNetworkAppIds()` resolves without `setCurrentNetwork` or `ALGORAND_NETWORK`** — it returns localnet by default.
@@ -474,10 +475,10 @@ await prepared.send()
 
 ## Reference
 
-- `WalletSDK` methods: `register`, `verifyAuthAddress`, `changeAdmin`, `getMbr`, `getGlobalState`, `getAdmin`, `balance`
+- `WalletSDK` methods: `register`, `verifyAuthAddress`, `changeAdmin`, `getMbr`, `getGlobalState`, `getAdmin`
 - Plugins: `addPlugin`, `usePlugin`, `removePlugin`, `getPlugins`, `getPluginByKey`, `getNamedPlugins`, `getPluginByName`, `canCall`
-- Escrows: `newEscrow`, `getEscrows`, `getEscrow`, `toggleEscrowLock`, `optinEscrow`, `reclaimFunds`
+- Escrows: `newEscrow`, `getEscrows`, `getEscrow`, `toggleEscrowLock`, `optInEscrow`, `reclaimFunds`, `getEscrowTeardown`, `deleteEscrow`
 - Allowances: `addAllowances`, `removeAllowances`, `getAllowances`, `getAllowance`
 - Profile: `setNickname`, `setAvatar`, `setBanner`, `setBio`
 - Execution keys: `addExecutionKey`, `removeExecutionKey`, `getExecutions`, `getExecution`
-- Advanced: `prepare.usePlugin`, `build.usePlugin`, `group()`
+- Advanced: `build.usePlugin`, `group()`

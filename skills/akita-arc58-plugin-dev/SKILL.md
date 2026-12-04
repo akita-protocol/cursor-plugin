@@ -224,7 +224,7 @@ Plugin E2E tests use `algorandFixture()` plus `buildAkitaUniverse()` to stand up
 import { algorandFixture } from '@algorandfoundation/algokit-utils/testing'
 import * as algokit from '@algorandfoundation/algokit-utils'
 import { makeBasicAccountTransactionSigner } from 'algosdk'
-import { newWallet } from 'akita-sdk/wallet'
+import { CallerType, newWallet } from '@akita-protocol/sdk/wallet'
 import { buildAkitaUniverse } from '<tests utils>'  // tests/fixtures or tests/utils
 
 const fixture = algorandFixture()
@@ -259,7 +259,7 @@ beforeAll(async () => {
   await wallet.client.appClient.fundAppAccount({
     amount: algokit.microAlgo(mbr.plugins * 2n + 10_000_000n),
   })
-  await wallet.addPlugin({ client: myPluginSdk, global: true })
+  await wallet.addPlugin({ client: myPluginSdk, callerType: CallerType.Global })
 })
 
 beforeEach(fixture.newScope)
@@ -269,7 +269,7 @@ beforeEach(fixture.newScope)
 
 ```typescript
 const result = await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [
     payPluginSdk.pay({
       payments: [{ receiver: receiver.toString(), asset: 0n, amount: 1_000_000n }],
@@ -295,7 +295,7 @@ A typical `deploy-<plugin>-plugin.ts` does this:
 ```typescript
 import { parseBaseArgs, setupContext, runScript } from './script-base'
 import { AuctionPluginFactory } from '../smart_contracts/artifacts/arc58/plugins/auction/AuctionPluginClient'
-import { AuctionPluginSDK } from 'akita-sdk/wallet'
+import { AuctionPluginSDK } from '@akita-protocol/sdk/wallet'
 
 runScript(async () => {
   const options = parseBaseArgs('deploy-auction-plugin.ts')

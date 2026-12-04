@@ -1,6 +1,6 @@
 ---
 name: akita-connect
-description: Use the Akita Connect protocol from `akita-sdk/connect` — a `liquid://` URI + request/response handshake for installing agents, plugins, and allowances on an ARC-58 wallet across devices (typically desktop→mobile via QR). Use when building a connect flow, generating/scanning a connect URI, constructing an `AgentInstallRequest`, handling the wallet-side response, or implementing the origin server that serves the request body. Strong triggers include "connect uri", "liquid://", "encodeConnectUri", "decodeConnectUri", "AgentInstallRequest", "ConnectRequest", "ConnectResponse", "AgentInstallResponse", "newAgentAccount", "cross-device agent install".
+description: Use the Akita Connect protocol from `@akita-protocol/sdk/connect` — a `liquid://` URI + request/response handshake for installing agents, plugins, and allowances on an ARC-58 wallet across devices (typically desktop→mobile via QR). Use when building a connect flow, generating/scanning a connect URI, constructing an `AgentInstallRequest`, handling the wallet-side response, or implementing the origin server that serves the request body. Strong triggers include "connect uri", "liquid://", "encodeConnectUri", "decodeConnectUri", "AgentInstallRequest", "ConnectRequest", "ConnectResponse", "AgentInstallResponse", "newAgentAccount", "cross-device agent install".
 ---
 
 # Akita Connect
@@ -15,7 +15,7 @@ The SDK ships the URI codec and the TypeScript types. It does **not** implement 
 import {
   encodeConnectUri,
   decodeConnectUri,
-} from 'akita-sdk/connect'
+} from '@akita-protocol/sdk/connect'
 
 import type {
   AkitaConnectUri,
@@ -27,7 +27,7 @@ import type {
   ConnectResponse,
   AgentInstallResponse,
   ConnectErrorResponse,
-} from 'akita-sdk/connect'
+} from '@akita-protocol/sdk/connect'
 ```
 
 ## URI format
@@ -201,7 +201,7 @@ Steps 2, 5, 7 are the publisher's responsibility. The SDK provides only the URI 
 
 ```typescript
 import { randomUUID } from 'crypto'
-import { encodeConnectUri, type AgentInstallRequest } from 'akita-sdk/connect'
+import { encodeConnectUri, type AgentInstallRequest } from '@akita-protocol/sdk/connect'
 
 // 1. Build the request
 const request: AgentInstallRequest = {
@@ -248,7 +248,7 @@ const uri = encodeConnectUri({
 ## Wallet-side example
 
 ```typescript
-import { decodeConnectUri, type AgentInstallRequest, type ConnectResponse } from 'akita-sdk/connect'
+import { decodeConnectUri, type AgentInstallRequest, type ConnectResponse } from '@akita-protocol/sdk/connect'
 
 // 1. Scan + decode the QR payload
 const { origin, requestId } = decodeConnectUri(scannedUri)
@@ -299,4 +299,4 @@ await fetch(`https://${origin}/response/${requestId}`, {
 
 - URI codec: `akita-sdk/connect/uri.ts` (`encodeConnectUri`, `decodeConnectUri`)
 - Types: `akita-sdk/connect/types.ts`
-- Related wallet APIs: `akita-sdk/wallet` → `addPlugin`, `addAllowances`, `newEscrow` (see the `akita-wallet-sdk` skill)
+- Related wallet APIs: `@akita-protocol/sdk/wallet` → `addPlugin`, `addAllowances`, `newEscrow` (see the `akita-wallet-sdk` skill)
