@@ -20,12 +20,12 @@ App IDs live in `akita-sdk/src/networks.ts` under `social`, `socialGraph`, `soci
 
 ## SDK construction
 
-The `SocialSDK` from `akita-sdk/social` aggregates all four contracts behind a single client.
+The `SocialSDK` from `@akita-protocol/sdk/social` aggregates all four contracts behind a single client.
 
 ```typescript
 import { AlgorandClient } from '@algorandfoundation/algokit-utils'
-import { SocialSDK } from 'akita-sdk/social'
-import { getNetworkAppIds } from 'akita-sdk'
+import { SocialSDK } from '@akita-protocol/sdk/social'
+import { getNetworkAppIds } from '@akita-protocol/sdk'
 
 const algorand = AlgorandClient.fromEnvironment()
 const ids = getNetworkAppIds()
@@ -106,42 +106,42 @@ await social.flagPost({ ref })
 All user-initiated social actions should flow through `SocialPluginSDK`, which the ARC-58 wallet invokes. This keeps the wallet as the on-chain spender and lets gates apply.
 
 ```typescript
-import { SocialPluginSDK } from 'akita-sdk/wallet'
+import { CallerType, SocialPluginSDK } from '@akita-protocol/sdk/wallet'
 
 const socialPlugin = new SocialPluginSDK({
   algorand,
   factoryParams: { appId: ids.socialPlugin },
 })
 
-await wallet.addPlugin({ client: socialPlugin, global: true })
+await wallet.addPlugin({ client: socialPlugin, callerType: CallerType.Global })
 
 // Post
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.post({ cid: cidBytes /* 36 bytes */ })],
 })
 
 // Reply
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.reply({ cid, ref: parentRef, refType: RefType.Post })],
 })
 
 // Vote (up/down)
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.vote({ ref: postRef, refType: RefType.Post, isUp: true })],
 })
 
 // React (with an NFT)
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.react({ ref: postRef, refType: RefType.Post, nft: nftAssetId })],
 })
 
 // Follow
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.follow({ address: targetUserAddress })],
 })
 ```
@@ -173,7 +173,7 @@ await social.initMeta({ sender: user.addr, signer })
 
 // Or via the plugin on a newly-created wallet
 await wallet.usePlugin({
-  global: true,
+  callerType: CallerType.Global,
   calls: [socialPlugin.initMeta({})],
 })
 ```
@@ -222,8 +222,8 @@ flaggedPosts  = BoxMap<bytes<32>, uint64>()     // flag timestamp per post ref
 
 ```typescript
 import { makeBasicAccountTransactionSigner } from 'algosdk'
-import { SocialSDK } from 'akita-sdk/social'
-import { RefType } from 'akita-sdk/social'
+import { SocialSDK } from '@akita-protocol/sdk/social'
+import { RefType } from '@akita-protocol/sdk/social'
 
 // 1. Deploy contracts (or use an existing universe)
 //    socialFactory / graphFactory / impactFactory / moderationFactory .send.create.create({...})

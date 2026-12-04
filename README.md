@@ -43,10 +43,12 @@ See the [Cursor plugins reference](https://cursor.com/docs/reference/plugins) fo
 | Skill | Use when |
 |-------|----------|
 | `akita-agent-wallet` | Driving live wallet actions through the MCP server |
-| `akita-wallet-sdk` | Writing TypeScript against `akita-sdk/wallet` |
+| `akita-wallet-sdk` | Writing TypeScript against `@akita-protocol/sdk/wallet` |
 | `akita-arc58-plugin-dev` | Building or extending ARC-58 plugins |
 | `akita-social-stack` | Social / governance plugin flows |
 | `akita-connect` | Connect / auth integration patterns |
+
+All but `akita-agent-wallet` are copies from [akita-protocol/skills](https://github.com/akita-protocol/skills). Change them there, copy them here, and run `scripts/check-skills-sync.sh` before pushing.
 
 ## Local MCP override
 

@@ -1,0 +1,15 @@
+name: Skills in sync
+
+# Manual only: Actions minutes are kept for npm publishing. Run
+# scripts/check-skills-sync.sh locally before pushing, or start this from the
+# Actions tab (Run workflow).
+on:
+  workflow_dispatch:
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every skill that is in both repositories is the same in both
+        run: scripts/check-skills-sync.sh
